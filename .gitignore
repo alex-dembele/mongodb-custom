@@ -3,7 +3,8 @@
 docker-compose.override.yml
 
 # Kubernetes secrets
-*secret*.yaml.dec
+*secret*.yaml
+!*secret*.yaml.example
 *.key
 *.crt
 *.pem

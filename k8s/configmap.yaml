@@ -1,0 +1,129 @@
+---
+# ConfigMap pour la configuration MongoDB non-sensible
+# Contient les paramètres d'application et de base de données
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongodb-config
+  namespace: mongodb
+  labels:
+    app: mongodb
+    component: database
+    managed-by: devops-team
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: configuration
+    app.kubernetes.io/version: "1.0.0"
+  annotations:
+    description: "MongoDB configuration parameters"
+immutable: false
+data:
+  # Configuration de base de données
+  MONGO_INITDB_DATABASE: "appdb"
+  
+  # Configuration de l'utilisateur applicatif
+  MONGO_APP_USER: "appuser"
+  
+  # Configuration timezone
+  TZ: "UTC"
+  
+  # Configuration MongoDB (mongod.conf format)
+  mongod.conf: |
+    # MongoDB Configuration File
+    
+    # Network settings
+    net:
+      port: 27017
+      bindIp: 0.0.0.0
+      maxIncomingConnections: 65536
+      
+    # Storage settings
+    storage:
+      dbPath: /data/db
+      journal:
+        enabled: true
+      engine: wiredTiger
+      wiredTiger:
+        engineConfig:
+          cacheSizeGB: 1
+          journalCompressor: snappy
+          directoryForIndexes: false
+        collectionConfig:
+          blockCompressor: snappy
+        indexConfig:
+          prefixCompression: true
+    
+    # Operation profiling
+    operationProfiling:
+      mode: slowOp
+      slowOpThresholdMs: 100
+      slowOpSampleRate: 1.0
+    
+    # Logging
+    systemLog:
+      destination: file
+      path: /var/log/mongodb/mongod.log
+      logAppend: true
+      logRotate: reopen
+      verbosity: 0
+      component:
+        accessControl:
+          verbosity: 0
+        command:
+          verbosity: 0
+    
+    # Process management
+    processManagement:
+      fork: false
+      pidFilePath: /var/run/mongodb/mongod.pid
+    
+    # Security settings (authentification activée via env vars)
+    security:
+      authorization: enabled
+  
+  # Script de backup (exemple)
+  backup.sh: |
+    #!/bin/bash
+    # Simple backup script
+    BACKUP_DIR="/data/backup"
+    TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+    
+    echo "Starting MongoDB backup at ${TIMESTAMP}"
+    
+    mongodump \
+      --host=localhost \
+      --port=27017 \
+      --username="${MONGO_INITDB_ROOT_USERNAME}" \
+      --password="${MONGO_INITDB_ROOT_PASSWORD}" \
+      --authenticationDatabase=admin \
+      --out="${BACKUP_DIR}/backup_${TIMESTAMP}"
+    
+    echo "Backup completed: ${BACKUP_DIR}/backup_${TIMESTAMP}"
+    
+    # Cleanup old backups (keep last 7 days)
+    find "${BACKUP_DIR}" -type d -name "backup_*" -mtime +7 -exec rm -rf {} \;
+    
+  # Healthcheck script avancé
+  healthcheck.sh: |
+    #!/bin/bash
+    # Advanced healthcheck script
+    
+    # Check if MongoDB is responding
+    if ! mongosh --quiet --eval "db.adminCommand('ping')" > /dev/null 2>&1; then
+      echo "ERROR: MongoDB is not responding"
+      exit 1
+    fi
+    
+    # Check replication status (if replica set)
+    if mongosh --quiet --eval "rs.status()" > /dev/null 2>&1; then
+      RS_STATUS=$(mongosh --quiet --eval "rs.status().ok")
+      if [ "$RS_STATUS" != "1" ]; then
+        echo "WARNING: Replica set status is not OK"
+      fi
+    fi
+    
+    # Check connections
+    CONNECTIONS=$(mongosh --quiet --eval "db.serverStatus().connections.current")
+    echo "Current connections: ${CONNECTIONS}"
+    
+    echo "MongoDB health check passed"
+    exit 0

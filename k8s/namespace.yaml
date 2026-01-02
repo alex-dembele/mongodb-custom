@@ -1,0 +1,18 @@
+---
+# Namespace pour isoler les ressources MongoDB
+# Facilite la gestion des ressources et la sécurité
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mongodb
+  labels:
+    name: mongodb
+    environment: production
+    managed-by: devops-team
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: data-layer
+  annotations:
+    description: "Namespace for MongoDB custom deployment"
+    contact: "devops@company.com"
+    documentation: "https://docs.company.com/mongodb"

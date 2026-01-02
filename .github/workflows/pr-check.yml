@@ -1,0 +1,140 @@
+---
+# GitHub Actions Workflow - Pull Request Checks
+# Valide le code et la configuration avant merge
+
+name: PR Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+jobs:
+  validate:
+    name: Validate Configuration
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Check VERSION file
+        run: |
+          if [ ! -f VERSION ]; then
+            echo "VERSION file is missing"
+            exit 1
+          fi
+          VERSION=$(cat VERSION | tr -d '[:space:]')
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "VERSION format invalid: $VERSION"
+            echo "Expected format: X.Y.Z"
+            exit 1
+          fi
+          echo "VERSION: $VERSION"
+      
+      - name: Check Dockerfile
+        run: |
+          if [ ! -f docker/Dockerfile ]; then
+            echo "Dockerfile is missing"
+            exit 1
+          fi
+          echo "Dockerfile exists"
+      
+      - name: Validate Dockerfile syntax
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: docker/Dockerfile
+          ignore: DL3008,DL3009
+      
+      - name: Check init script
+        run: |
+          if [ ! -f docker/docker-entrypoint-initdb.d/init-mongo.sh ]; then
+            echo "init-mongo.sh is missing"
+            exit 1
+          fi
+          if [ ! -x docker/docker-entrypoint-initdb.d/init-mongo.sh ]; then
+            echo "init-mongo.sh is not executable"
+            exit 1
+          fi
+          bash -n docker/docker-entrypoint-initdb.d/init-mongo.sh
+          echo "init-mongo.sh is valid"
+      
+      - name: Check build script
+        run: |
+          if [ ! -f scripts/build-multiarch.sh ]; then
+            echo "build-multiarch.sh is missing"
+            exit 1
+          fi
+          if [ ! -x scripts/build-multiarch.sh ]; then
+            echo "build-multiarch.sh is not executable"
+            exit 1
+          fi
+          bash -n scripts/build-multiarch.sh
+          echo "build-multiarch.sh is valid"
+      
+      - name: Validate Kubernetes manifests
+        run: |
+          # Installer kubectl
+          curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+          chmod +x kubectl
+          sudo mv kubectl /usr/local/bin/
+          
+          # Valider les manifests
+          for file in k8s/*.yaml; do
+            if [[ "$file" == *"secret.yaml" ]]; then
+              continue
+            fi
+            echo "Validating $file..."
+            kubectl create --dry-run=client -f "$file" || exit 1
+          done
+          echo "All Kubernetes manifests are valid"
+      
+      - name: Check for secrets in code
+        run: |
+          # Vérifier qu'il n'y a pas de secrets committés
+          if grep -r "MONGO_INITDB_ROOT_PASSWORD.*=" . --include="*.yaml" --include="*.yml" --exclude="*example*" --exclude="*template*"; then
+            echo "Potential secrets found in code!"
+            exit 1
+          fi
+          echo "No secrets found"
+      
+      - name: Generate PR summary
+        run: |
+          echo "## Pull Request Validation Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "All checks passed successfully!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- VERSION file valid" >> $GITHUB_STEP_SUMMARY
+          echo "- Dockerfile syntax valid" >> $GITHUB_STEP_SUMMARY
+          echo "- Init script valid" >> $GITHUB_STEP_SUMMARY
+          echo "- Build script valid" >> $GITHUB_STEP_SUMMARY
+          echo "- Kubernetes manifests valid" >> $GITHUB_STEP_SUMMARY
+          echo "- No secrets detected" >> $GITHUB_STEP_SUMMARY
+
+  docker-build-test:
+    name: Test Docker Build
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      
+      - name: Build Docker image (test only)
+        uses: docker/build-push-action@v5
+        with:
+          context: ./docker
+          file: ./docker/Dockerfile
+          platforms: linux/amd64
+          push: false
+          tags: mongodb-custom:pr-${{ github.event.number }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            MONGODB_VERSION=7.0
+      
+      - name: Build successful
+        run: echo "Docker build completed successfully"

@@ -1,0 +1,99 @@
+---
+# PersistentVolumeClaim pour MongoDB
+# Assure la persistance des données MongoDB entre les redémarrages
+# Support de plusieurs StorageClass selon l'environnement
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-data-pvc
+  namespace: mongodb
+  labels:
+    app: mongodb
+    component: database
+    storage-type: persistent
+    managed-by: devops-team
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: storage
+  annotations:
+    description: "MongoDB data persistence volume"
+    volume.beta.kubernetes.io/storage-class: "standard"
+    # Pour des performances optimales, utiliser une StorageClass SSD en production
+    # volume.beta.kubernetes.io/storage-class: "fast-ssd"
+spec:
+  # Mode d'accès : ReadWriteOnce (un seul pod à la fois)
+  # Parfait pour MongoDB standalone
+  accessModes:
+    - ReadWriteOnce
+  
+  # Capacité de stockage demandée
+  # Ajuster selon les besoins de votre application
+  resources:
+    requests:
+      storage: 10Gi
+  
+  # StorageClass à utiliser
+  # Adapter selon votre cluster Kubernetes
+  # Exemples courants :
+  # - "standard" : HDD standard (défaut sur la plupart des clusters)
+  # - "gp2" / "gp3" : AWS EBS
+  # - "pd-standard" / "pd-ssd" : Google Cloud Persistent Disk
+  # - "azure-disk" : Azure Disk
+  # - "local-path" : Stockage local (k3s, minikube)
+  # - "fast-ssd" : SSD rapide (production)
+  storageClassName: standard
+  
+  # Volume mode : Filesystem (par défaut)
+  volumeMode: Filesystem
+
+---
+# PersistentVolumeClaim pour les backups MongoDB (optionnel)
+# Stockage séparé pour les sauvegardes
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-backup-pvc
+  namespace: mongodb
+  labels:
+    app: mongodb
+    component: backup
+    storage-type: persistent
+    managed-by: devops-team
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: backup-storage
+  annotations:
+    description: "MongoDB backup storage volume"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi  # Plus large pour les backups
+  storageClassName: standard
+  volumeMode: Filesystem
+
+---
+# PersistentVolumeClaim pour les logs MongoDB (optionnel)
+# Stockage séparé pour les logs et audits
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-logs-pvc
+  namespace: mongodb
+  labels:
+    app: mongodb
+    component: logging
+    storage-type: persistent
+    managed-by: devops-team
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: log-storage
+  annotations:
+    description: "MongoDB logs and audit storage"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+  storageClassName: standard
+  volumeMode: Filesystem
