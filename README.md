@@ -4,11 +4,11 @@
 [![Kubernetes](https://img.shields.io/badge/Kubernetes-Ready-326CE5?logo=kubernetes)](https://kubernetes.io/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-7.0-47A248?logo=mongodb)](https://www.mongodb.com/)
 
-## 📖 Description
+## Description
 
 Image Docker MongoDB personnalisée, multi-architecture (amd64/arm64), optimisée pour un déploiement Kubernetes en production.
 
-## 🎯 Fonctionnalités
+## Fonctionnalités
 
 - ✅ Multi-architecture (amd64 + arm64)
 - ✅ Image basée sur MongoDB officiel
@@ -18,7 +18,7 @@ Image Docker MongoDB personnalisée, multi-architecture (amd64/arm64), optimisé
 - ✅ ConfigMaps et Secrets
 - ✅ Prêt pour CI/CD
 
-## 🏗️ Structure du Projet
+## Structure du Projet
 ```
 .
 ├── docker/                  # Configuration Docker
@@ -28,11 +28,11 @@ Image Docker MongoDB personnalisée, multi-architecture (amd64/arm64), optimisé
 └── VERSION
 ```
 
-## 🚀 Quick Start
+## Quick Start
 
 Documentation complète à venir...
 
-## 📝 Licence
+## Licence
 
 MIT License - Voir LICENSE pour plus de détails
 

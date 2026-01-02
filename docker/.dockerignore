@@ -1,0 +1,41 @@
+# Git
+.git
+.gitignore
+.gitkeep
+
+# Documentation
+README.md
+*.md
+
+# Kubernetes
+k8s/
+
+# Scripts
+scripts/
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+Jenkinsfile
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test data
+test/
+tests/
+data/
