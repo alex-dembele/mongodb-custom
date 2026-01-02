@@ -1,0 +1,40 @@
+# Docker
+*.log
+docker-compose.override.yml
+
+# Kubernetes secrets
+*secret*.yaml.dec
+*.key
+*.crt
+*.pem
+
+# Build artifacts
+*.tar
+*.tar.gz
+build/
+dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp files
+tmp/
+temp/
+*.tmp
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# MongoDB data (local testing)
+data/
+mongo-data/
