@@ -25,7 +25,7 @@ on:
 
 env:
   REGISTRY: docker.io
-  IMAGE_NAME: ${{ secrets.DOCKER_USERNAME }}/mongodb-custom
+  IMAGE_NAME: ${{ secrets.DOCKER_USERNAME }}/nxh-mongodb
   MONGODB_VERSION: "7.0"
   PLATFORMS: linux/amd64,linux/arm64
 

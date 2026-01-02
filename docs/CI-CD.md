@@ -1,10 +1,10 @@
 # 🚀 CI/CD Pipeline Documentation
 
-## 📖 Vue d'ensemble
+## Vue d'ensemble
 
 Ce projet utilise GitHub Actions pour automatiser le build, les tests et le déploiement de l'image Docker MongoDB custom.
 
-## 🔄 Workflows Disponibles
+## Workflows Disponibles
 
 ### 1. **Build and Push** (`build-and-push.yml`)
 
