@@ -1,8 +1,4 @@
 ---
-# GitHub Actions Workflow - Build and Push Multi-Arch MongoDB Image
-# Triggers: Push sur main, tags, et workflow manuel
-# Platforms: linux/amd64, linux/arm64
-
 name: Build and Push Docker Image
 
 on:
@@ -16,12 +12,6 @@ on:
     branches:
       - main
   workflow_dispatch:
-    inputs:
-      push_image:
-        description: 'Push image to registry'
-        required: false
-        type: boolean
-        default: false
 
 env:
   REGISTRY: docker.io
@@ -30,7 +20,6 @@ env:
   PLATFORMS: linux/amd64,linux/arm64
 
 jobs:
-  # Job 1: Build and Test
   build:
     name: Build Multi-Arch Image
     runs-on: ubuntu-latest
@@ -49,7 +38,6 @@ jobs:
         run: |
           VERSION=$(cat VERSION | tr -d '[:space:]')
           echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Version: $VERSION"
       
       - name: Generate Docker metadata
         id: meta
@@ -57,17 +45,11 @@ jobs:
         with:
           images: ${{ env.IMAGE_NAME }}
           tags: |
-            # Tag avec la version du fichier VERSION
             type=raw,value=${{ steps.version.outputs.version }}
-            # Tag 'latest' pour la branche main
             type=raw,value=latest,enable={{is_default_branch}}
-            # Tag avec le SHA du commit (court)
             type=sha,prefix={{branch}}-,format=short
-            # Tag avec la branche
             type=ref,event=branch
-            # Tag avec le numéro de PR
             type=ref,event=pr
-            # Tag semver depuis les tags Git
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
           labels: |
@@ -83,10 +65,6 @@ jobs:
       
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-        with:
-          driver-opts: |
-            image=moby/buildkit:latest
-            network=host
       
       - name: Login to Docker Hub
         if: github.event_name != 'pull_request'
@@ -103,7 +81,7 @@ jobs:
           context: ./docker
           file: ./docker/Dockerfile
           platforms: ${{ env.PLATFORMS }}
-          push: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event.inputs.push_image == 'true') }}
+          push: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -113,23 +91,16 @@ jobs:
           provenance: false
       
       - name: Image digest
-        run: echo "Image digest: ${{ steps.build.outputs.digest }}"
+        run: echo "Image digest ${{ steps.build.outputs.digest }}"
       
       - name: Generate build summary
         run: |
           echo "## Build Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
           echo "- **Version:** ${{ steps.version.outputs.version }}" >> $GITHUB_STEP_SUMMARY
           echo "- **MongoDB:** ${{ env.MONGODB_VERSION }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Platforms:** ${{ env.PLATFORMS }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Digest:** ${{ steps.build.outputs.digest }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Tags:" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "${{ steps.meta.outputs.tags }}" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-  
-  # Job 2: Security Scan
+
   security-scan:
     name: Security Scan
     needs: build
@@ -167,14 +138,13 @@ jobs:
         with:
           sarif_file: 'trivy-results.sarif'
       
-      - name: 🔍 Run Trivy vulnerability scanner (table format)
+      - name: Run Trivy scanner (table format)
         uses: aquasecurity/trivy-action@master
         with:
           image-ref: '${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }}'
           format: 'table'
           severity: 'CRITICAL,HIGH,MEDIUM'
 
-  # Job 3: Create Release (si tag)
   release:
     name: Create GitHub Release
     needs: [build, security-scan]
@@ -207,10 +177,8 @@ jobs:
             ## MongoDB Custom ${{ github.ref_name }}
             
             ### Docker Images
-```bash
-            docker pull ${{ env.IMAGE_NAME }}:${{ github.ref_name }}
-            docker pull ${{ env.IMAGE_NAME }}:latest
-```
+            - Docker Hub: docker.io/${{ secrets.DOCKER_USERNAME }}/nxh-mongodb
+            - Tags: ${{ github.ref_name }}, latest
             
             ### Multi-Architecture Support
             - linux/amd64
@@ -218,10 +186,6 @@ jobs:
             
             ### Changes
             ${{ steps.changelog.outputs.changelog }}
-            
-            ### 🔗 Links
-            - [Docker Hub](${{ env.REGISTRY }}/${{ env.IMAGE_NAME }})
-            - [Documentation](./README.md)
           draft: false
           prerelease: false
         env:
